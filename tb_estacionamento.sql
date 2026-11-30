@@ -369,3 +369,36 @@ SELECT * FROM tb_locacao;
 SELECT * FROM tb_contratos_finalizados;
 SELECT * FROM tb_pagamentos_finalizados;
 SELECT * FROM tb_locacao_finalizados;
+
+
+DELIMITER //
+
+CREATE PROCEDURE vagas_livres()
+BEGIN
+    SELECT nr_vaga AS Vaga, hr_vaga AS Periodo, qt_disponibilidade AS Disponiveis
+    FROM tb_vagas
+    WHERE id_status = 'LIVRE'
+    AND qt_disponibilidade > 0;
+END//
+
+DELIMITER ;
+
+CALL vagas_livres();
+
+
+DELIMITER //
+
+CREATE PROCEDURE proxima_vaga()
+BEGIN
+    SELECT
+        nr_vaga AS 'Proxima vaga'
+    FROM tb_vagas
+    WHERE id_status = 'LIVRE'
+    AND qt_disponibilidade > 0
+    ORDER BY nr_vaga
+    LIMIT 1;
+END//
+
+DELIMITER ;
+
+CALL proxima_vaga();
