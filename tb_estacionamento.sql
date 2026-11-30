@@ -4,45 +4,45 @@ create database if not exists bd_estacionamento;
 use bd_estacionamento;
 
 create table tb_cliente (
-	cd_cliente int primary key auto_increment,
-	nr_cpf char(11) unique,
-	nr_cnpj char(14) unique,
-	nm_cliente varchar(50) not null,
-	tp_cliente varchar(10) not null,
-	nr_telefone varchar(13) not null,
-	ds_logradouro varchar(100),
-	nr_endereco int,
-	ds_complemento varchar(50),
-	nm_bairro varchar(50),
-	nm_cidade varchar(50),
-	sg_estado char(2),nr_cep char(8),
-	check(tp_cliente in ('REGULAR', 'JURIDICO', 'AVULSO')),
-	check((tp_cliente = 'JURIDICO' and nr_cnpj is not null and nr_cpf is null)
-	or (tp_cliente in ('REGULAR', 'AVULSO') and nr_cpf is not null and nr_cnpj is null))
+cd_cliente int primary key auto_increment,
+nr_cpf char(11) unique,
+nr_cnpj char(14) unique,
+nm_cliente varchar(50) not null,
+tp_cliente varchar(10) not null,
+nr_telefone varchar(13) not null,
+ds_logradouro varchar(100),
+nr_endereco int,
+ds_complemento varchar(50),
+nm_bairro varchar(50),
+nm_cidade varchar(50),
+sg_estado char(2),nr_cep char(8),
+check(tp_cliente in ('REGULAR', 'JURIDICO', 'AVULSO')),
+check((tp_cliente = 'JURIDICO' and nr_cnpj is not null and nr_cpf is null)
+or (tp_cliente in ('REGULAR', 'AVULSO') and nr_cpf is not null and nr_cnpj is null))
 );
 
 create table tb_veiculo (
-	cd_veiculo int primary key auto_increment,
-	nr_placa char(7) not null unique,
-	nm_marca varchar(15) not null,
-	nm_modelo varchar(50) not null,
-	nr_ano char(4) not null,
-	nm_cor varchar(15) not null,
-	fk_cd_cliente int not null,
-	foreign key (fk_cd_cliente) references tb_cliente(cd_cliente)
+cd_veiculo int primary key auto_increment,
+nr_placa char(7) not null unique,
+nm_marca varchar(15) not null,
+nm_modelo varchar(50) not null,
+nr_ano char(4) not null,
+nm_cor varchar(15) not null,
+fk_cd_cliente int not null,
+foreign key (fk_cd_cliente) references tb_cliente(cd_cliente)
 );
 
 create table tb_vagas (
-    cd_vagas int primary key auto_increment,
-    nr_vaga int not null unique,
-    qt_vagas int not null,
-    qt_vagas_ocupadas int not null,
-    qt_disponibilidade int not null,
-    vl_vagas decimal(8,2) not null,
-    id_status varchar(10) not null,
-    hr_vaga varchar(8) not null,
-    fk_cd_veiculo int,
-    foreign key (fk_cd_veiculo) references tb_veiculo(cd_veiculo)
+cd_vagas int primary key auto_increment,
+nr_vaga int not null unique,
+qt_vagas int not null,
+qt_vagas_ocupadas int not null,
+qt_disponibilidade int not null,
+vl_vagas decimal(8,2) not null,
+id_status varchar(10) not null,
+hr_vaga varchar(8) not null,
+fk_cd_veiculo int,
+foreign key (fk_cd_veiculo) references tb_veiculo(cd_veiculo)
 );
 
 create table tb_reserva_vaga (
@@ -87,9 +87,13 @@ cd_pagamento int primary key auto_increment,
 vl_pagamento decimal(10,2) not null,
 dt_pagamento date null,
 id_status_pagamento varchar(10) not null,
+nr_parcela int,
+dt_vencimento date,
+fk_cd_contrato int,
 fk_cd_cliente int not null,
 fk_cd_reserva int,
 foreign key (fk_cd_cliente) references tb_cliente(cd_cliente),
+foreign key (fk_cd_contrato) references tb_contrato(cd_contrato),
 foreign key (fk_cd_reserva) references tb_reserva_vaga(cd_reserva)
 );
 
@@ -115,7 +119,7 @@ vl_mensalidade decimal(10,2) not null,
 tp_contrato varchar(20) not null,
 st_contrato varchar(25) not null,
 dt_arquivamento datetime not null,
-fk_cd_cliente int,
+fk_cd_cliente int not null,
 foreign key (fk_cd_cliente) references tb_cliente(cd_cliente)
 );
 
@@ -133,8 +137,8 @@ create table tb_locacao_finalizados (
 cd_locacao_original int primary key,
 hr_locacao varchar(10),
 fk_cd_vaga int not null,
-foreign key (fk_cd_vaga) references tb_vagas(cd_vagas),
-cd_contrato_original int not null
+cd_contrato_original int not null,
+foreign key (fk_cd_vaga) references tb_vagas(cd_vagas)
 );
 
 create table tb_pagamentos_finalizados (
@@ -148,11 +152,6 @@ cd_contrato_original int not null,
 nr_parcela int,
 dt_vencimento date
 );
-
-alter table tb_pagamento
-add column fk_cd_contrato int not null,
-add column nr_parcela INT,
-add column dt_vencimento DATE;
 
 delimiter $$
 
