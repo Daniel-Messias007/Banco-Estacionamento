@@ -160,7 +160,6 @@ drop procedure if exists sp_arquivar_contratos $$
 create procedure sp_arquivar_contratos()
 begin
 
--- Se ocorrer algum erro, cancela todas as operações
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -186,7 +185,6 @@ begin
     
     and not exists (select 1 from tb_contratos_finalizados f where f.cd_contrato_original = c.cd_contrato);
     
-    -- copiar contratos
     insert into tb_contratos_finalizados(
         cd_contrato_original,
         fk_cd_cliente,
@@ -214,11 +212,10 @@ begin
         c.tp_contrato,
         c.st_contrato,
         NOW()
-	from tb_contrato c
-    inner join tmp_contratos_arquivar t
+	from tb_contrato as c
+    inner join tmp_contratos_arquivar as t
     on t.cd_contrato = c.cd_contrato;
     
-    -- copiar pagamentos
     insert into tb_pagamentos_finalizados(
 		cd_pagamento_original,
         vl_pagamento,
@@ -240,11 +237,10 @@ begin
         p.fk_cd_contrato,
         p.nr_parcela,
         p.dt_vencimento
-	from tb_pagamento p
-    inner join tmp_contratos_arquivar t
+	from tb_pagamento as p
+    inner join tmp_contratos_arquivar as t
 	on t.cd_contrato = p.fk_cd_contrato;
     
-    -- copiar ligações
     insert into tb_locacao_finalizados(
 		cd_locacao_original,
         hr_locacao,
@@ -256,21 +252,20 @@ begin
         l.hr_locacao,
         l.fk_cd_vaga,
         l.fk_cd_contrato
-	from tb_locacao l
-    inner join tmp_contratos_arquivar t
+	from tb_locacao as l
+    inner join tmp_contratos_arquivar as t
 	on t.cd_contrato = l.fk_cd_contrato;
     
-    -- deletar locaçoes
-    delete l from tb_locacao l
-    inner join tmp_contratos_arquivar t
+    delete l 
+	from tb_locacao as l
+    inner join tmp_contratos_arquivar as t
     on t.cd_contrato = l.fk_cd_contrato;
     
-    -- deletar pagamentos
-    delete p from tb_pagamento p
+    delete p 
+	from tb_pagamento p
     inner join tmp_contratos_arquivar t
     on t.cd_contrato = p.fk_cd_contrato;
     
-    -- deletar contratos
     delete c from tb_contrato c
     inner join tmp_contratos_arquivar t
     on t.cd_contrato = c.cd_contrato;
@@ -287,7 +282,6 @@ SET SQL_SAFE_UPDATES = 0;
 call sp_arquivar_contratos();
 SET SQL_SAFE_UPDATES = 1;
 
--- testar se está arquivando ou não
 
 INSERT INTO tb_cliente
 (cd_cliente, nr_cpf, nr_cnpj, nm_cliente, tp_cliente, nr_telefone)
@@ -320,26 +314,21 @@ INSERT INTO tb_contrato
  tp_contrato, st_contrato, fk_cd_cliente)
 VALUES
 
--- Contrato 1: encerrado e totalmente pago (DEVE SER ARQUIVADO)
 (1, 1, '2025-01-01 08:00:00', '2025-06-30 18:00:00',
  'PIX', 2, 300.00, 150.00, 'MENSAL', 'ENCERRADO', 1),
-
--- Contrato 2: encerrado, mas possui pagamento pendente (NÃO DEVE SER ARQUIVADO)
+	
 (2, 1, '2025-02-01 08:00:00', '2025-07-31 18:00:00',
  'CARTAO', 2, 400.00, 200.00, 'MENSAL', 'ENCERRADO', 2),
-
--- Contrato 3: ainda ativo (NÃO DEVE SER ARQUIVADO)
+	
 (3, 1, '2025-01-01 08:00:00', '2027-12-31 18:00:00',
  'PIX', 12, 2160.00, 180.00, 'MENSAL', 'ATIVO', 3),
-
--- Contrato 4: encerrado, mas sem pagamentos (NÃO DEVE SER ARQUIVADO)
+	
 (4, 1, '2025-03-01 08:00:00', '2025-08-31 18:00:00',
  'DINHEIRO', 2, 240.00, 120.00, 'MENSAL', 'ENCERRADO', 4);
 
 INSERT INTO tb_locacao
 (cd_locacao, hr_locacao, fk_cd_vaga, fk_cd_contrato)
-VALUES
-(1, '08:00', 1, 1),
+VALUES (1, '08:00', 1, 1),
 (2, '09:00', 2, 2),
 (3, '10:00', 3, 3),
 (4, '11:00', 4, 4);
@@ -348,16 +337,12 @@ INSERT INTO tb_pagamento
 (cd_pagamento, vl_pagamento, dt_pagamento, id_status_pagamento,
  fk_cd_cliente, fk_cd_reserva, fk_cd_contrato, nr_parcela, dt_vencimento)
 VALUES
-
--- Contrato 1: duas parcelas pagas
 (1, 150.00, '2025-02-01', 'PAGO', 1, NULL, 1, 1, '2025-02-01'),
 (2, 150.00, '2025-03-01', 'PAGO', 1, NULL, 1, 2, '2025-03-01'),
 
--- Contrato 2: uma parcela paga e outra pendente
 (3, 200.00, '2025-03-01', 'PAGO', 2, NULL, 2, 1, '2025-03-01'),
 (4, 200.00, NULL, 'PENDENTE', 2, NULL, 2, 2, '2025-04-01'),
 
--- Contrato 3: ativo, mesmo com pagamento pago
 (5, 180.00, '2025-04-01', 'PAGO', 3, NULL, 3, 1, '2025-04-01');
 
 
