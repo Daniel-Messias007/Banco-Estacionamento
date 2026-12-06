@@ -386,3 +386,102 @@ END//
 DELIMITER ;
 
 CALL proxima_vaga();
+
+alter table tb_pagamento
+    add constraint chk_status_pagamento
+        check (id_status_pagamento in ('PAGO', 'PENDENTE'));
+
+
+delimiter $$
+
+drop procedure if exists sp_gerar_mensalidades $$
+
+create procedure sp_gerar_mensalidades(in p_cd_contrato int)
+begin
+    declare v_cliente int;
+    declare v_forma varchar(20);
+    declare v_parcelas int;
+    declare v_total decimal(10,2);
+    declare v_inicio date;
+    declare v_valor_parcela decimal(10,2);
+    declare v_valor_atual decimal(10,2);
+    declare i int default 1;
+
+    select fk_cd_cliente, forma_pagamento, ifnull(qt_parcelas, 1),
+           vl_total_pagamento, date(dt_inicio)
+      into v_cliente, v_forma, v_parcelas, v_total, v_inicio
+      from tb_contrato
+     where cd_contrato = p_cd_contrato;
+
+    if v_cliente is null then
+        signal sqlstate '45000'
+            set message_text = 'contrato nao encontrado.';
+    end if;
+
+    if exists (select 1 from tb_pagamento where fk_cd_contrato = p_cd_contrato) then
+        signal sqlstate '45000'
+            set message_text = 'ja existem pagamentos gerados para este contrato.';
+    end if;
+
+    if v_forma = 'A VISTA' then
+        insert into tb_pagamento
+            (vl_pagamento, dt_pagamento, id_status_pagamento,
+             fk_cd_cliente, fk_cd_contrato, nr_parcela, dt_vencimento)
+        values
+            (v_total, v_inicio, 'PAGO',
+             v_cliente, p_cd_contrato, 1, v_inicio);
+    else
+        set v_valor_parcela = round(v_total / v_parcelas, 2);
+
+        while i <= v_parcelas do
+            if i = v_parcelas then
+                set v_valor_atual = v_total - (v_valor_parcela * (v_parcelas - 1));
+            else
+                set v_valor_atual = v_valor_parcela;
+            end if;
+
+            insert into tb_pagamento
+                (vl_pagamento, dt_pagamento, id_status_pagamento,
+                 fk_cd_cliente, fk_cd_contrato, nr_parcela, dt_vencimento)
+            values
+                (v_valor_atual, null, 'PENDENTE',
+                 v_cliente, p_cd_contrato, i,
+                 date_add(v_inicio, interval (i - 1) month));
+
+            set i = i + 1;
+        end while;
+    end if;
+end $$
+
+
+drop trigger if exists trg_contrato_gera_mensalidades $$
+
+create trigger trg_contrato_gera_mensalidades
+after insert on tb_contrato
+for each row
+begin
+    call sp_gerar_mensalidades(new.cd_contrato);
+end $$
+
+
+drop procedure if exists sp_total_mensal $$
+
+create procedure sp_total_mensal(in p_mes int, in p_ano int)
+begin
+    select
+        p_mes as mes,
+        p_ano as ano,
+        ifnull(sum(case
+            when id_status_pagamento = 'PAGO'
+             and month(dt_pagamento) = p_mes
+             and year(dt_pagamento)  = p_ano
+            then vl_pagamento end), 0) as total_recebido,
+        ifnull(sum(case
+            when id_status_pagamento = 'PENDENTE'
+             and month(dt_vencimento) = p_mes
+             and year(dt_vencimento)  = p_ano
+            then vl_pagamento end), 0) as total_a_receber
+    from tb_pagamento;
+end $$
+
+delimiter ;1
