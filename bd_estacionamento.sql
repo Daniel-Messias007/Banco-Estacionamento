@@ -484,10 +484,9 @@ begin
     from tb_pagamento;
 end $$
 
-delimiter ;1
+delimiter ;
 
-USE bd_estacionamento;
-
+	
 DELIMITER $$
 
 DROP PROCEDURE IF EXISTS sp_tabela_inadimplentes $$
