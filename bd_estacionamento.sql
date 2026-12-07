@@ -485,3 +485,98 @@ begin
 end $$
 
 delimiter ;1
+
+USE bd_estacionamento;
+
+DELIMITER $$
+
+DROP PROCEDURE IF EXISTS sp_tabela_inadimplentes $$
+
+CREATE PROCEDURE sp_tabela_inadimplentes()
+BEGIN
+    DROP TEMPORARY TABLE IF EXISTS Inadimplentes;
+
+    CREATE TEMPORARY TABLE Inadimplentes AS
+    SELECT
+        c.cd_cliente,
+        c.nm_cliente,
+        c.nr_cpf,
+        c.nr_cnpj,
+        c.nr_telefone,
+        c.ds_logradouro,
+        c.nr_endereco,
+        c.ds_complemento,
+        c.nm_bairro,
+        c.nm_cidade,
+        c.sg_estado,
+        c.nr_cep,
+        p.cd_pagamento,
+        p.nr_parcela,
+        p.vl_pagamento,
+        p.dt_vencimento,
+        p.id_status_pagamento,
+        DATEDIFF(CURDATE(), p.dt_vencimento) AS dias_atraso
+    FROM tb_cliente c
+    INNER JOIN tb_pagamento p
+        ON c.cd_cliente = p.fk_cd_cliente
+    WHERE p.id_status_pagamento <> 'PAGO'
+      AND p.dt_vencimento >= DATE_FORMAT(
+          CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'
+      )
+      AND p.dt_vencimento < DATE_FORMAT(
+          CURDATE(), '%Y-%m-01'
+      );
+END $$
+
+DROP TRIGGER IF EXISTS trg_historico_precos $$
+
+CREATE TRIGGER trg_historico_precos
+AFTER UPDATE ON tb_vagas
+FOR EACH ROW
+BEGIN
+    IF NOT (OLD.vl_vagas <=> NEW.vl_vagas) THEN
+        INSERT INTO tb_historico_precos (
+            dt_alteracao,
+            vl_preco_antigo,
+            vl_preco_novo,
+            nm_usuario,
+            fk_cd_vagas
+        )
+        VALUES (
+            NOW(),
+            OLD.vl_vagas,
+            NEW.vl_vagas,
+            CURRENT_USER(),
+            OLD.cd_vagas
+        );
+    END IF;
+END $$
+
+DELIMITER ;
+
+CALL sp_tabela_inadimplentes();
+
+SELECT * FROM Inadimplentes;
+
+UPDATE tb_vagas
+SET vl_vagas = 175.00
+WHERE cd_vagas = 1;
+
+SELECT * FROM tb_historico_precos;
+
+UPDATE tb_vagas
+SET vl_vagas = 150.00
+WHERE cd_vagas = 1;
+
+SELECT
+    h.cd_historico,
+    h.dt_alteracao,
+    h.vl_preco_antigo,
+    h.vl_preco_novo,
+    h.nm_usuario,
+    h.fk_cd_vagas,
+    v.nr_vaga
+FROM tb_historico_precos h
+INNER JOIN tb_vagas v
+    ON h.fk_cd_vagas = v.cd_vagas
+ORDER BY h.cd_historico;
